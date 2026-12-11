@@ -129,7 +129,7 @@ fn main() {
                             print!(
                                 "{}\n  context: {}\n",
                                 host_match.requested_path,
-                                console::style(host_match.context.replace("\n", "\n           "))
+                                console::style(host_match.context.replace('\n', "\n           "))
                                     .dim()
                             );
                         });
@@ -142,7 +142,7 @@ fn main() {
 }
 
 fn print(progress_bar: &ProgressBar, msg: String) {
-    progress_bar.suspend(|| println!("{}", msg));
+    progress_bar.suspend(|| println!("{msg}"));
 }
 
 fn work(hosts: &HashSet<String>, progress_bar: &ProgressBar, client: &Client) {
@@ -165,7 +165,7 @@ fn make_request(client: &Client, host: &str) -> Result<Response, String> {
     let url = if host.starts_with("https://") {
         host
     } else {
-        &format!("https://{}", host)
+        &format!("https://{host}")
     };
 
     client
@@ -176,20 +176,17 @@ fn make_request(client: &Client, host: &str) -> Result<Response, String> {
 
 fn request_error_msg(host: &str, error: reqwest::Error) -> String {
     if error.is_dns() {
-        format!("{}: DNS error", host)
+        format!("{host}: DNS error")
     } else if error.is_connect() {
         format!(
             "{}: connection error{}",
             host,
-            error
-                .source()
-                .map(|src| format!(" ({:?})", src))
-                .unwrap_or_default()
+            error.source().map_or_default(|src| format!(" ({src:?})"))
         )
     } else if error.is_timeout() {
-        format!("{}: timeout", host)
+        format!("{host}: timeout")
     } else {
-        format!("{}: weird error ({:?})", host, error)
+        format!("{host}: weird error ({error:?})")
     }
 }
 
@@ -228,7 +225,7 @@ impl Host {
 
 fn make_get_request(client: &Client, host: &Host) -> Result<Response, String> {
     client
-        .get(format!("https://{}", host))
+        .get(format!("https://{host}"))
         .header(
             USER_AGENT,
             "Mozilla/5.0 (X11; Linux x86_64; rv:156.0) Gecko/20100101 Firefox/156.0",
@@ -257,20 +254,20 @@ fn handle_response(
                     print(
                         bar,
                         format!("{}: code {} even on GET", host, u16::from(status)),
-                    )
+                    );
                 }
             }
             301 | 302 | 307 | 308 => {
                 if let Host::Redirected { depth, .. } = host
                     && depth > 10
                 {
-                    print(bar, format!("{}: too many redirections", host))
+                    print(bar, format!("{host}: too many redirections"));
                 } else {
                     match response.headers().get("Location") {
                         Some(location) => match location.to_str() {
                             Ok(location) => {
                                 if location.starts_with("http:") {
-                                    print(bar, format!("{}: redirected to HTTP", host))
+                                    print(bar, format!("{host}: redirected to HTTP"));
                                 } else {
                                     match make_request(client, location) {
                                         Ok(response) => handle_response(
@@ -311,8 +308,8 @@ fn handle_response(
             }
             // TODO: on other 4xx: compare with http:// to be sure
             // 429 should be surfaced, not much we can do about it
-            other if status.is_client_error() => print(bar, format!("{}: code {}", host, other)),
-            other => print(bar, format!("Weird response from {}: code {}", host, other)),
+            other if status.is_client_error() => print(bar, format!("{host}: code {other}")),
+            other => print(bar, format!("Weird response from {host}: code {other}")),
         }
     }
 }

@@ -61,7 +61,7 @@ pub fn get_matches(
         let mut stmt = db
             .prepare("SELECT * FROM pages WHERE url LIKE ?")
             .expect("Failed to prepare SQL `SELECT` statement over the source database");
-        let pattern = format!("http://{}.wikidot.com/%", site);
+        let pattern = format!("http://{site}.wikidot.com/%");
         stmt.query_map([pattern], |row| {
             Ok(Page {
                 url: row.get("url")?,
@@ -103,7 +103,7 @@ pub fn get_matches(
             {
                 parallel_bar.println(format!(
                     "{} {}",
-                    &page.id.slug,
+                    page.id.slug,
                     console::style("- cache hit").dim()
                 ));
                 parallel_bar.inc(1);
@@ -112,7 +112,7 @@ pub fn get_matches(
 
             parallel_bar.println(format!(
                 "{} {}",
-                &page.id.slug,
+                page.id.slug,
                 console::style("- searching").dim()
             ));
 
@@ -130,7 +130,7 @@ pub fn get_matches(
                     HostMatch {
                         host: captures[1].to_owned(),
                         requested_path: captures[2]
-                            .trim_end_matches(")")
+                            .trim_end_matches(')')
                             .trim_end_matches(");")
                             .to_owned(),
                         context: page.source[start..end].to_owned(),
@@ -304,7 +304,7 @@ fn prepare_cache(cache_db: &PathBuf) -> (Connection, HashMap<PageId, (i64, HashS
         Err(rusqlite::Error::SqliteFailure(_, Some(msg))) if msg == "no such table: cache" => {
             HashMap::new()
         }
-        Err(error) => panic!("Failed to query the cache database: {}", error),
+        Err(error) => panic!("Failed to query the cache database: {error}"),
     };
     (cache_db, cache)
 }
