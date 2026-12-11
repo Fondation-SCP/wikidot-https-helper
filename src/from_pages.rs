@@ -57,25 +57,7 @@ pub fn get_matches(
     let db = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .expect("Failed to open a connection to the database");
 
-    let mut pages = {
-        let mut stmt = db
-            .prepare("SELECT * FROM pages WHERE url LIKE ?")
-            .expect("Failed to prepare SQL `SELECT` statement over the source database");
-        let pattern = format!("http://{site}.wikidot.com/%");
-        stmt.query_map([pattern], |row| {
-            Ok(Page {
-                url: row.get("url")?,
-                id: PageId {
-                    site: site.clone(),
-                    slug: row.get("slug")?,
-                },
-                source: row.get("source")?,
-            })
-        })
-        .expect("Failed to query the database")
-        .map(|maybe_page| maybe_page.expect("Failed to iterate through a page"))
-        .collect::<Vec<_>>()
-    };
+    let mut pages = get_pages(&db, site);
 
     let npages = pages.len() as u64;
 
@@ -181,6 +163,26 @@ pub fn get_matches(
         .expect("The caching thread is gone");
     cache_thread.join().unwrap();
     parsed_pages
+}
+
+fn get_pages(db: &Connection, site: &str) -> Vec<Page> {
+    let mut stmt = db
+        .prepare("SELECT * FROM pages WHERE url LIKE ?")
+        .expect("Failed to prepare SQL `SELECT` statement over the source database");
+    let pattern = format!("http://{site}.wikidot.com/%");
+    stmt.query_map([pattern], |row| {
+        Ok(Page {
+            url: row.get("url")?,
+            id: PageId {
+                site: site.to_owned(),
+                slug: row.get("slug")?,
+            },
+            source: row.get("source")?,
+        })
+    })
+    .expect("Failed to query the database")
+    .map(|maybe_page| maybe_page.expect("Failed to iterate through a page"))
+    .collect()
 }
 
 #[derive(Debug)]
