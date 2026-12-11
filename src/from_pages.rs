@@ -205,11 +205,13 @@ fn group_by_host(
                 matches: matches
                     .matches
                     .iter()
-                    .filter_map(|host_match| match host_match {
-                        HostMatch {
-                            host: matched_host, ..
-                        } if host == matched_host => Some(host_match),
-                        _ => None,
+                    .filter(|host_match| {
+                        matches!(
+                            host_match,
+                            HostMatch {
+                                host: matched_host, ..
+                            } if host == matched_host
+                        )
                     })
                     .cloned()
                     .collect(),

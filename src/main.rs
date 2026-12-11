@@ -125,14 +125,14 @@ fn main() {
                     } in pages
                     {
                         print!("{}: ", console::style(slug).on_blue());
-                        matches.iter().for_each(|host_match| {
+                        for host_match in matches {
                             print!(
                                 "{}\n  context: {}\n",
                                 host_match.requested_path,
                                 console::style(host_match.context.replace('\n', "\n           "))
                                     .dim()
                             );
-                        });
+                        }
                         println!("(from wiki {})", console::style(site).blue());
                     }
                 }
@@ -141,7 +141,7 @@ fn main() {
     }
 }
 
-fn print(progress_bar: &ProgressBar, msg: String) {
+fn print(progress_bar: &ProgressBar, msg: &str) {
     progress_bar.suspend(|| println!("{msg}"));
 }
 
@@ -155,7 +155,7 @@ fn work(hosts: &HashSet<String>, progress_bar: &ProgressBar, client: &Client) {
                 &response,
                 progress_bar,
             ),
-            Err(error) => print(progress_bar, error),
+            Err(error) => print(progress_bar, &error),
         }
         progress_bar.inc(1);
     });
@@ -171,10 +171,10 @@ fn make_request(client: &Client, host: &str) -> Result<Response, String> {
     client
         .head(url)
         .send()
-        .map_err(|error| request_error_msg(host, error))
+        .map_err(|error| request_error_msg(host, &error))
 }
 
-fn request_error_msg(host: &str, error: reqwest::Error) -> String {
+fn request_error_msg(host: &str, error: &reqwest::Error) -> String {
     if error.is_dns() {
         format!("{host}: DNS error")
     } else if error.is_connect() {
@@ -231,7 +231,7 @@ fn make_get_request(client: &Client, host: &Host) -> Result<Response, String> {
             "Mozilla/5.0 (X11; Linux x86_64; rv:156.0) Gecko/20100101 Firefox/156.0",
         )
         .send()
-        .map_err(|error| request_error_msg(&host.to_string(), error))
+        .map_err(|error| request_error_msg(&host.to_string(), &error))
 }
 
 fn handle_response(
@@ -248,12 +248,12 @@ fn handle_response(
                 if method == Method::HEAD {
                     match make_get_request(client, &host) {
                         Ok(response) => handle_response(client, host, &Method::GET, &response, bar),
-                        Err(error) => print(bar, error),
+                        Err(error) => print(bar, &error),
                     }
                 } else {
                     print(
                         bar,
-                        format!("{}: code {} even on GET", host, u16::from(status)),
+                        &format!("{}: code {} even on GET", host, u16::from(status)),
                     );
                 }
             }
@@ -261,13 +261,13 @@ fn handle_response(
                 if let Host::Redirected { depth, .. } = host
                     && depth > 10
                 {
-                    print(bar, format!("{host}: too many redirections"));
+                    print(bar, &format!("{host}: too many redirections"));
                 } else {
                     match response.headers().get("Location") {
                         Some(location) => match location.to_str() {
                             Ok(location) => {
                                 if location.starts_with("http:") {
-                                    print(bar, format!("{host}: redirected to HTTP"));
+                                    print(bar, &format!("{host}: redirected to HTTP"));
                                 } else {
                                     match make_request(client, location) {
                                         Ok(response) => handle_response(
@@ -277,14 +277,14 @@ fn handle_response(
                                             &response,
                                             bar,
                                         ),
-                                        Err(error) => print(bar, error),
+                                        Err(error) => print(bar, &error),
                                     }
                                 }
                             }
                             Err(error) => {
                                 print(
                                     bar,
-                                    format!(
+                                    &format!(
                                         "{}: redirection code ({}) with an invalid Location header ({:#?})",
                                         host,
                                         u16::from(status),
@@ -296,7 +296,7 @@ fn handle_response(
                         None => {
                             print(
                                 bar,
-                                format!(
+                                &format!(
                                     "{}: redirection code ({}) without a Location header",
                                     host,
                                     u16::from(status)
@@ -308,8 +308,8 @@ fn handle_response(
             }
             // TODO: on other 4xx: compare with http:// to be sure
             // 429 should be surfaced, not much we can do about it
-            other if status.is_client_error() => print(bar, format!("{host}: code {other}")),
-            other => print(bar, format!("Weird response from {host}: code {other}")),
+            other if status.is_client_error() => print(bar, &format!("{host}: code {other}")),
+            other => print(bar, &format!("Weird response from {host}: code {other}")),
         }
     }
 }
